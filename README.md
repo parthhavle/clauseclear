@@ -38,3 +38,28 @@ No API key is required to try the live app.
    - Switch to the **Live voice and camera** tab.
    - Click **Start live session**, allow camera and microphone access, point at a paragraph, and ask your question out loud.
    - Use **Pause live feed** when idle and **End session** when finished.
+
+## How We Use Cloudflare
+
+ClauseClear runs end-to-end on **Cloudflare** so judges can use both document audits and real-time voice/camera mode immediately without entering an API key—while keeping our `GEMINI_API_KEY` completely hidden on the server.
+
+```mermaid
+flowchart LR
+  U["Browser (clauseclear.parthhavle.cv)"] -->|"Static SPA"| A["Workers Static Assets (./dist)"]
+  U -->|"POST /api/audit"| W["Cloudflare Worker (worker/index.ts)"]
+  U -->|"POST /api/live-token"| W
+  W -->|"GEMINI_API_KEY Secret"| G["Gemini API (generateContent)"]
+  W -->|"Mint ephemeral token"| T["Gemini Auth Tokens (v1alpha)"]
+  U -->|"WebSocket (access_token only)"| L["Gemini Live (BidiGenerateContentConstrained)"]
+```
+
+- **Cloudflare Workers (`worker/index.ts`) — Zero-Exposure API Proxy**
+  - `POST /api/audit`: validates uploaded pages (MIME allowlist, max 24 parts, 15 MB cap), applies the server-side prompt, JSON schema, and language allowlist, and calls Gemini with `429` retry + model fallback (`gemini-helium` → `gemini-3.5-flash-lite`).
+  - `POST /api/live-token`: mints single-use, short-lived ephemeral tokens (`POST /v1alpha/auth_tokens`) with locked session settings (`models/gemini-live-1`, audio responses, system prompt) so the browser connects directly to Gemini Live over WebSocket without ever seeing the master key.
+  - `GET /api/config`: reports whether the server-side Gemini key is configured.
+- **Worker Secrets — Secure Key Storage**
+  - `GEMINI_API_KEY` is stored exclusively as an encrypted Cloudflare Worker Secret—never committed to Git and never bundled into frontend JavaScript.
+- **Workers Static Assets (`wrangler.jsonc`) — Same-Origin Edge Hosting**
+  - Serves the compiled React + Vite app (`./dist`) directly from the same Worker with SPA fallback (`single-page-application`) and `run_worker_first: ["/api/*"]`, keeping static assets fast at the edge with zero CORS overhead.
+- **Custom Domain & Edge TLS**
+  - Serves the app at `https://clauseclear.parthhavle.cv` through a Worker Custom Domain (`custom_domain: true`) with Cloudflare-managed DNS and SSL/TLS certificates.
