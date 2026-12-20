@@ -1,22 +1,40 @@
-import { getKey } from './geminiAudit';
+import { getKey, MissingKeyError } from './geminiAudit';
+import { LIVE_MODEL, LIVE_SYS } from './auditSpec';
 
-const URL = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+const DIRECT_URL = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+const TOKEN_URL = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained';
 const b64 = (u8: Uint8Array) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
 
-/** gemini-live-1 over BidiGenerateContent. Mic: PCM16 @16k up, audio PCM @24k down. Browser key use is for demos; use ephemeral tokens in production. */
+async function resolveWsUrl(langName: string): Promise<string> {
+  const localKey = getKey();
+  if (localKey) return `${DIRECT_URL}?key=${encodeURIComponent(localKey)}`;
+
+  const res = await fetch('/api/live-token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ langName }),
+  });
+  const data = await res.json().catch(() => ({})) as { token?: string; error?: string; message?: string };
+  if (res.status === 503 && data.error === 'MISSING_KEY') throw new MissingKeyError();
+  if (!res.ok || !data.token) throw new Error(data.message ?? 'Could not start live session.');
+  return `${TOKEN_URL}?access_token=${encodeURIComponent(data.token)}`;
+}
+
+/** gemini-live-1 over BidiGenerateContent (direct key) or BidiGenerateContentConstrained (ephemeral token via Worker). Mic: PCM16 @16k up, audio PCM @24k down. */
 export class LiveSession {
   private ws?: WebSocket; private inCtx?: AudioContext; private outCtx?: AudioContext;
   private proc?: ScriptProcessorNode; private mic?: MediaStream; private next = 0; private playing = new Set<AudioBufferSourceNode>();
   constructor(private langName: string, private onState: (s: string) => void) {}
 
   async start() {
+    const wsUrl = await resolveWsUrl(this.langName);
     this.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true } });
     this.outCtx = new AudioContext({ sampleRate: 24000 });
-    this.ws = new WebSocket(`${URL}?key=${encodeURIComponent(getKey())}`);
+    this.ws = new WebSocket(wsUrl);
     this.ws.onopen = () => this.ws!.send(JSON.stringify({ setup: {
-      model: 'models/gemini-live-1',
+      model: LIVE_MODEL,
       generationConfig: { responseModalities: ['AUDIO'] },
-      systemInstruction: { parts: [{ text: `You explain contracts and forms in plain ${this.langName}, out loud, in under 4 sentences. The camera shows the paragraph the person means. Say what it means, what it could cost them, and what to ask for. Not formal legal advice.` }] },
+      systemInstruction: { parts: [{ text: LIVE_SYS(this.langName) }] },
     } }));
     this.ws.onmessage = async e => {
       const m = JSON.parse(typeof e.data === 'string' ? e.data : await (e.data as Blob).text());

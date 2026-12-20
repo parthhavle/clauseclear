@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { LiveSession } from '../services/geminiLive';
-import { getKey } from '../services/geminiAudit';
+import { MissingKeyError } from '../services/geminiAudit';
 
 export default function LiveMode({ langName, needKey }: { langName: string; needKey: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -27,13 +27,18 @@ export default function LiveMode({ langName, needKey }: { langName: string; need
   useEffect(() => stop, []);
 
   async function start() {
-    if (!getKey()) return needKey();
     try {
+      session.current = new LiveSession(langName, setState);
+      await session.current.start();
       stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
       video.current!.srcObject = stream.current;
-      session.current = new LiveSession(langName, setState);
-      await session.current.start(); setOn(true);
-    } catch { setState('Could not open the camera or microphone. Allow access and try again.'); }
+      setOn(true);
+    } catch (e) {
+      session.current?.stop();
+      stream.current?.getTracks().forEach(t => t.stop());
+      if (e instanceof MissingKeyError) { needKey(); setState('Add a Gemini API key to start a live session.'); }
+      else setState('Could not start live session or open camera/microphone. Allow access and try again.');
+    }
   }
 
   return (

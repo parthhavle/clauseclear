@@ -106,7 +106,7 @@ export default function App() {
         <div className="fixed inset-0 bg-black/50 grid place-items-center p-4 z-10" role="dialog" aria-modal="true">
           <div className="nb p-4 w-full max-w-md space-y-3">
             <h2 className="font-bold text-xl">Gemini API key</h2>
-            <p className="text-sm">Stored in this tab only (sessionStorage). Free-tier keys work.{getKey() ? ' A key is already set.' : ''}</p>
+            <p className="text-sm">Optional override stored in this tab only (sessionStorage). When hosted, the server key is used automatically.{getKey() ? ' A custom key is active.' : ''}</p>
             <input className="w-full border-2 border-[#111] p-2 mono" type="password" value={keyDraft} onChange={e => setKeyDraft(e.target.value)} placeholder="AIza…" />
             <div className="flex gap-2 justify-end">
               <button className="btn" onClick={() => setKeyOpen(false)}>Cancel</button>
