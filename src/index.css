@@ -1,0 +1,11 @@
+@import "tailwindcss";
+:root{--paper:#FAF8F2;--ink:#111;--red:#FF3B30;--amber:#FFB800;--lime:#A3E635;--blue:#2563EB}
+body{background:var(--paper);color:var(--ink);font-family:'Inter',system-ui,sans-serif}
+h1,h2,h3,.disp{font-family:'Space Grotesk',sans-serif;letter-spacing:-.02em}
+.mono{font-family:'JetBrains Mono',monospace}
+.nb{border:3px solid #111;box-shadow:4px 4px 0 #111;background:#fff}
+.btn{border:2px solid #111;box-shadow:3px 3px 0 #111;padding:.5rem .9rem;font-weight:600;background:#fff;cursor:pointer}
+.btn:active{transform:translate(3px,3px);box-shadow:none}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.tag{border:2px solid #111;padding:0 .4rem;font-size:.75rem}
