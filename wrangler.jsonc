@@ -2,6 +2,12 @@
   "name": "clauseclear",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
+  "routes": [
+    {
+      "pattern": "clauseclear.parthhavle.cv",
+      "custom_domain": true
+    }
+  ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
